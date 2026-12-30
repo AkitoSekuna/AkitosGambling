@@ -31,6 +31,7 @@ public class RouletteListener implements Listener {
         if (!event.getView().title().equals(RouletteMenu.TITLE)) return;
 
         event.setCancelled(true);
+        if (RouletteMenu.isSpinning(player.getUniqueId())) return; // the bet is locked until the spin ends
         ItemStack clicked = event.getCurrentItem();
         if (clicked == null) return;
 

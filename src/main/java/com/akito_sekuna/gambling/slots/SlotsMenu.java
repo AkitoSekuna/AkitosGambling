@@ -75,6 +75,7 @@ public class SlotsMenu {
 
         plugin.getCoreAPI().getEconomy().take(player.getUniqueId(), bet);
         spinning.put(player.getUniqueId(), true);
+        menu.setItem(22, makePane(Material.GRAY_STAINED_GLASS_PANE, Component.text(""))); // no buttons mid-spin
         menu.setItem(0, makeBalanceItem(player, plugin));
 
         int[] tick = {0};
@@ -89,6 +90,7 @@ public class SlotsMenu {
             if (tick[0] >= totalTicks) {
                 task.cancel();
                 spinning.put(player.getUniqueId(), false);
+                menu.setItem(22, makeSpinButton(player, plugin));
                 SlotsGame.SpinResult result = SlotsGame.spin(bet, plugin.getSlotsConfig());
                 showResult(player, menu, result, bet, plugin);
                 return;

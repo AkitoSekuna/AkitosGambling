@@ -30,6 +30,8 @@ public class RouletteMenu {
     public static final Component TITLE = Component.text("Roulette", NamedTextColor.GOLD).decorate(TextDecoration.BOLD);
     public static final int[] WHEEL_SLOTS = {4, 5, 6, 7, 8, 17, 26, 35, 44, 53, 52, 51, 50, 49, 48, 47, 46, 45, 36, 27, 18, 9, 0, 1, 2, 3};
 
+    private static final int[] BUTTON_SLOTS = {20, 24, 29, 33};
+
     private static final Map<UUID, Boolean> spinning = new HashMap<>();
     private static final Map<UUID, RouletteBet> bets = new HashMap<>();
     private static final Map<UUID, Double> betAmounts = new HashMap<>();
@@ -72,12 +74,20 @@ public class RouletteMenu {
             menu.setItem(WHEEL_SLOTS[i], makeNumberItem(wheel.get(i)));
         }
 
-        menu.setItem(20, makeBetTypeButton(player));
+        showButtons(menu, player);
         menu.setItem(22, makeBetInfo(player, plugin));
+        menu.setItem(31, makeBalanceItem(player, plugin));
+    }
+
+    private static void showButtons(Inventory menu, Player player) {
+        menu.setItem(20, makeBetTypeButton(player));
         menu.setItem(24, makeSpinButton());
         menu.setItem(29, makePane(Material.LIME_DYE, Component.text("+ Bet", NamedTextColor.GREEN).decorate(TextDecoration.BOLD)));
         menu.setItem(33, makePane(Material.RED_DYE, Component.text("- Bet", NamedTextColor.RED).decorate(TextDecoration.BOLD)));
-        menu.setItem(31, makeBalanceItem(player, plugin));
+    }
+
+    private static void hideButtons(Inventory menu) {
+        for (int slot : BUTTON_SLOTS) menu.setItem(slot, new ItemStack(Material.AIR));
     }
 
     public static void cycleBetType(Player player, Inventory menu, Main plugin) {
@@ -164,6 +174,7 @@ public class RouletteMenu {
 
         plugin.getCoreAPI().getEconomy().take(player.getUniqueId(), bet.amount());
         spinning.put(player.getUniqueId(), true);
+        hideButtons(menu);
         menu.setItem(31, makeBalanceItem(player, plugin));
 
         RouletteWheel.SpinPlan plan = RouletteWheel.plan();
@@ -181,6 +192,7 @@ public class RouletteMenu {
             if (currentSpin[0] >= plan.totalSpins()) {
                 task.cancel();
                 spinning.put(player.getUniqueId(), false);
+                showButtons(menu, player);
                 handleResult(player, menu, bet, plan.result(), plugin);
                 return;
             }

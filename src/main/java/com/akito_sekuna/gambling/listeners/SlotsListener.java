@@ -29,6 +29,7 @@ public class SlotsListener implements Listener {
         if (!event.getView().title().equals(SlotsMenu.TITLE)) return;
 
         event.setCancelled(true);
+        if (SlotsMenu.isSpinning(player.getUniqueId())) return; // the bet is locked until the spin ends
         ItemStack clicked = event.getCurrentItem();
         if (clicked == null) return;
 
