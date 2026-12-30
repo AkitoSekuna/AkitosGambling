@@ -48,6 +48,11 @@ public class GameHistoryManager {
     }
 
     public synchronized boolean isFlagged(UUID uuid) {
+        // Ensures load(uuid) has run at least once this session, which is where a
+        // persisted flag gets pulled back into the flags/flagTimestamps maps. Without
+        // this, a player who was flagged before a restart and hasn't played yet this
+        // session would read as unflagged until something else happened to trigger load.
+        getHistory(uuid);
         if (!flags.containsKey(uuid)) return false;
         long flagTime = flagTimestamps.getOrDefault(uuid, 0L);
         long cooldownMs = plugin.getConfigManager().getRaw().getLong("protection.flag-cooldown-hours", 24L) * 3600000L;
@@ -60,12 +65,17 @@ public class GameHistoryManager {
     }
 
     public synchronized String getFlagReason(UUID uuid) {
+        getHistory(uuid);
         return flags.getOrDefault(uuid, null);
     }
 
     public synchronized void unflag(UUID uuid) {
         flags.remove(uuid);
         flagTimestamps.remove(uuid);
+        // Persist the removal immediately rather than waiting for this player's next
+        // record(), otherwise a restart before they play again would reload the stale
+        // flag straight back from disk and silently undo this admin action.
+        Bukkit.getScheduler().runTaskAsynchronously(plugin, () -> save(uuid));
     }
 
     public Component getFlaggedMessage(UUID uuid) {
@@ -126,6 +136,12 @@ public class GameHistoryManager {
             ));
         }
         cache.put(uuid, history);
+
+        if (config.contains("flag")) {
+            flags.put(uuid, config.getString("flag"));
+            flagTimestamps.put(uuid, config.getLong("flag-timestamp", 0L));
+        }
+
         return history;
     }
 
@@ -133,6 +149,8 @@ public class GameHistoryManager {
         File file = new File(historyFolder, uuid + ".yml");
         YamlConfiguration config = new YamlConfiguration();
         List<Map<String, Object>> records = new ArrayList<>();
+        String flag;
+        Long flagTimestamp;
         synchronized (this) {
             for (GameRecord r : getHistory(uuid)) {
                 Map<String, Object> map = new LinkedHashMap<>();
@@ -144,8 +162,14 @@ public class GameHistoryManager {
                 map.put("timestamp", r.timestamp());
                 records.add(map);
             }
+            flag = flags.get(uuid);
+            flagTimestamp = flagTimestamps.get(uuid);
         }
         config.set("history", records);
+        if (flag != null) {
+            config.set("flag", flag);
+            config.set("flag-timestamp", flagTimestamp == null ? 0L : flagTimestamp);
+        }
         try {
             config.save(file);
         } catch (IOException e) {
