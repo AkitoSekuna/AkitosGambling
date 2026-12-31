@@ -21,7 +21,8 @@ Casino-style gambling plugin for the Akitos network. Animated slot machine and r
 - Animated slot machine with 8 fixed symbols, each with its own spin weight and payout multiplier
 - Animated roulette wheel with 8 bet types (red, black, green, even, odd, 1st/12/2nd dozen, single number)
 - Green roulette wins of 500+ grant the LuckPerms group `ludoman`, if LuckPerms is installed (silently skipped otherwise)
-- Roulette wager is refunded in full if a player disconnects mid-spin (see `RouletteListener.onQuit()`)
+- Closing the menu does not stop a spin: it finishes in the background and pays out as usual, and reopening the menu shows the running spin
+- The bet is refunded in full if a player disconnects or the server stops mid-spin
 - Menu buttons disappear while a spin is running and return when it ends, so a bet cannot be changed mid-spin
 - Win-streak and loss-streak detection that can temporarily flag a player, with admin override; a responsible-gaming safeguard rather than exploit detection
 - Configurable bet limits, cooldowns, and protection thresholds, either half can be disabled independently

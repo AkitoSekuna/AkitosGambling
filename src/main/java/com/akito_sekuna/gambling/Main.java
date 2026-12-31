@@ -9,8 +9,10 @@ import com.akito_sekuna.gambling.managers.ConfigManager;
 import com.akito_sekuna.gambling.managers.GameHistoryManager;
 import com.akito_sekuna.gambling.managers.GamesPlayedTracker;
 import com.akito_sekuna.gambling.roulette.RouletteCommand;
+import com.akito_sekuna.gambling.roulette.RouletteMenu;
 import com.akito_sekuna.gambling.slots.SlotsCommand;
 import com.akito_sekuna.gambling.slots.SlotsConfig;
+import com.akito_sekuna.gambling.slots.SlotsMenu;
 import org.bukkit.command.PluginCommand;
 import org.bukkit.plugin.java.JavaPlugin;
 
@@ -102,6 +104,8 @@ public class Main extends JavaPlugin implements AkitosAddon {
 
     @Override
     public void onDisable() {
+        SlotsMenu.refundAllActiveSpins(this);
+        RouletteMenu.refundAllActiveSpins(this);
         getLogger().info("AkitosGambling disabled!");
     }
 }

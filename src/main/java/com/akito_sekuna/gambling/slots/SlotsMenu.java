@@ -25,21 +25,39 @@ public class SlotsMenu {
     public static final Component TITLE = Component.text("Slot Machine", NamedTextColor.GOLD).decorate(TextDecoration.BOLD);
 
     private static final double BET_STEP = 2.0;
-    private static final Map<UUID, Boolean> spinning = new HashMap<>();
+    private record ActiveSpin(Inventory menu, double bet) {}
+
+    /** Running spins. A spin keeps going when its menu is closed, so the bet always gets a result. */
+    private static final Map<UUID, ActiveSpin> activeSpins = new HashMap<>();
     private static final Map<UUID, Double> betAmounts = new HashMap<>();
 
     public static void open(Player player, Main plugin) {
+        ActiveSpin running = activeSpins.get(player.getUniqueId());
+        if (running != null) { // closed mid-spin: show the same spin again
+            player.openInventory(running.menu());
+            return;
+        }
         Inventory menu = Bukkit.createInventory(null, 27, TITLE);
         build(menu, player, plugin);
         player.openInventory(menu);
     }
 
     public static boolean isSpinning(UUID uuid) {
-        return spinning.getOrDefault(uuid, false);
+        return activeSpins.containsKey(uuid);
+    }
+
+    /** Gives back the bet of a spin that cannot finish because the player left or the plugin is stopping. */
+    public static void refundActiveSpin(UUID uuid, Main plugin) {
+        ActiveSpin spin = activeSpins.remove(uuid);
+        if (spin != null && plugin.getCoreAPI() != null) plugin.getCoreAPI().getEconomy().give(uuid, spin.bet());
+    }
+
+    public static void refundAllActiveSpins(Main plugin) {
+        for (UUID uuid : List.copyOf(activeSpins.keySet())) refundActiveSpin(uuid, plugin);
     }
 
     public static void clearAll(UUID uuid) {
-        spinning.remove(uuid);
+        activeSpins.remove(uuid);
         betAmounts.remove(uuid);
     }
 
@@ -62,7 +80,7 @@ public class SlotsMenu {
             player.sendMessage(plugin.getHistoryManager().getFlaggedMessage(player.getUniqueId()));
             return;
         }
-        if (spinning.getOrDefault(player.getUniqueId(), false)) {
+        if (isSpinning(player.getUniqueId())) {
             player.sendActionBar(Component.text("Already spinning!", NamedTextColor.RED));
             return;
         }
@@ -74,7 +92,7 @@ public class SlotsMenu {
         }
 
         plugin.getCoreAPI().getEconomy().take(player.getUniqueId(), bet);
-        spinning.put(player.getUniqueId(), true);
+        activeSpins.put(player.getUniqueId(), new ActiveSpin(menu, bet));
         menu.setItem(22, makePane(Material.GRAY_STAINED_GLASS_PANE, Component.text(""))); // no buttons mid-spin
         menu.setItem(0, makeBalanceItem(player, plugin));
 
@@ -82,14 +100,13 @@ public class SlotsMenu {
         int totalTicks = 20 + (int) (Math.random() * 10);
 
         Bukkit.getScheduler().runTaskTimer(plugin, task -> {
-            if (!player.isOnline() || player.getOpenInventory().getTopInventory() != menu) {
+            if (!isSpinning(player.getUniqueId())) { // the player left and was refunded
                 task.cancel();
-                spinning.put(player.getUniqueId(), false);
                 return;
             }
             if (tick[0] >= totalTicks) {
                 task.cancel();
-                spinning.put(player.getUniqueId(), false);
+                activeSpins.remove(player.getUniqueId());
                 menu.setItem(22, makeSpinButton(player, plugin));
                 SlotsGame.SpinResult result = SlotsGame.spin(bet, plugin.getSlotsConfig());
                 showResult(player, menu, result, bet, plugin);
@@ -98,7 +115,9 @@ public class SlotsMenu {
             menu.setItem(10, makeReel(plugin.getSlotsConfig().getRandom()));
             menu.setItem(13, makeReel(plugin.getSlotsConfig().getRandom()));
             menu.setItem(16, makeReel(plugin.getSlotsConfig().getRandom()));
-            player.playSound(player.getLocation(), Sound.BLOCK_NOTE_BLOCK_HAT, 0.3f, 1f + (tick[0] * 0.02f));
+            if (menu.getViewers().contains(player)) {
+                player.playSound(player.getLocation(), Sound.BLOCK_NOTE_BLOCK_HAT, 0.3f, 1f + (tick[0] * 0.02f));
+            }
             tick[0]++;
         }, 0L, 2L);
     }

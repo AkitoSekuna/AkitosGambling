@@ -67,11 +67,8 @@ public class SlotsListener implements Listener {
 
     @EventHandler
     public void onQuit(PlayerQuitEvent event) {
-        Player player = event.getPlayer();
-        UUID uuid = player.getUniqueId();
-        if (SlotsMenu.isSpinning(uuid)) {
-            plugin.getCoreAPI().getEconomy().give(uuid, SlotsMenu.getBet(player, plugin));
-        }
+        UUID uuid = event.getPlayer().getUniqueId();
+        SlotsMenu.refundActiveSpin(uuid, plugin);
         SlotsMenu.clearAll(uuid);
         cooldowns.remove(uuid);
     }

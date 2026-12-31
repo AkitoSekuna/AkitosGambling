@@ -32,7 +32,10 @@ public class RouletteMenu {
 
     private static final int[] BUTTON_SLOTS = {20, 24, 29, 33};
 
-    private static final Map<UUID, Boolean> spinning = new HashMap<>();
+    private record ActiveSpin(Inventory menu, double bet) {}
+
+    /** Running spins. A spin keeps going when its menu is closed, so the bet always gets a result. */
+    private static final Map<UUID, ActiveSpin> activeSpins = new HashMap<>();
     private static final Map<UUID, RouletteBet> bets = new HashMap<>();
     private static final Map<UUID, Double> betAmounts = new HashMap<>();
     private static final Map<UUID, Integer> betTypeIndex = new HashMap<>();
@@ -44,24 +47,35 @@ public class RouletteMenu {
     };
 
     public static void open(Player player, Main plugin) {
+        ActiveSpin running = activeSpins.get(player.getUniqueId());
+        if (running != null) { // closed mid-spin: show the same spin again
+            player.openInventory(running.menu());
+            return;
+        }
         Inventory menu = Bukkit.createInventory(null, 54, TITLE);
         build(menu, player, plugin);
         player.openInventory(menu);
     }
 
     public static boolean isSpinning(UUID uuid) {
-        return spinning.getOrDefault(uuid, false);
+        return activeSpins.containsKey(uuid);
+    }
+
+    /** Gives back the bet of a spin that cannot finish because the player left or the plugin is stopping. */
+    public static void refundActiveSpin(UUID uuid, Main plugin) {
+        ActiveSpin spin = activeSpins.remove(uuid);
+        if (spin != null && plugin.getCoreAPI() != null) plugin.getCoreAPI().getEconomy().give(uuid, spin.bet());
+    }
+
+    public static void refundAllActiveSpins(Main plugin) {
+        for (UUID uuid : List.copyOf(activeSpins.keySet())) refundActiveSpin(uuid, plugin);
     }
 
     public static void clearAll(UUID uuid) {
-        spinning.remove(uuid);
+        activeSpins.remove(uuid);
         bets.remove(uuid);
         betAmounts.remove(uuid);
         betTypeIndex.remove(uuid);
-    }
-
-    public static RouletteBet getBet(Player player) {
-        return bets.get(player.getUniqueId());
     }
 
     public static void build(Inventory menu, Player player, Main plugin) {
@@ -153,7 +167,7 @@ public class RouletteMenu {
             return;
         }
 
-        if (spinning.getOrDefault(player.getUniqueId(), false)) {
+        if (isSpinning(player.getUniqueId())) {
             player.sendActionBar(Component.text("Wait for the current spin to finish!", NamedTextColor.RED));
             return;
         }
@@ -173,7 +187,7 @@ public class RouletteMenu {
         }
 
         plugin.getCoreAPI().getEconomy().take(player.getUniqueId(), bet.amount());
-        spinning.put(player.getUniqueId(), true);
+        activeSpins.put(player.getUniqueId(), new ActiveSpin(menu, bet.amount()));
         hideButtons(menu);
         menu.setItem(31, makeBalanceItem(player, plugin));
 
@@ -183,15 +197,14 @@ public class RouletteMenu {
         int[] prevSlotIndex = {-1};
 
         Bukkit.getScheduler().runTaskTimer((Plugin) plugin, task -> {
-            if (!player.isOnline() || player.getOpenInventory().getTopInventory() != menu) {
+            if (!isSpinning(player.getUniqueId())) { // the player left and was refunded
                 task.cancel();
-                spinning.put(player.getUniqueId(), false);
                 return;
             }
 
             if (currentSpin[0] >= plan.totalSpins()) {
                 task.cancel();
-                spinning.put(player.getUniqueId(), false);
+                activeSpins.remove(player.getUniqueId());
                 showButtons(menu, player);
                 handleResult(player, menu, bet, plan.result(), plugin);
                 return;
@@ -205,8 +218,10 @@ public class RouletteMenu {
             menu.setItem(WHEEL_SLOTS[index], makeBallItem(wheel.get(index)));
             prevSlotIndex[0] = index;
 
-            float progress = (float) currentSpin[0] / (float) plan.totalSpins();
-            player.playSound(player.getLocation(), Sound.BLOCK_NOTE_BLOCK_HAT, 0.5f, Math.max(1.5f - progress * 0.8f, 0.5f));
+            if (menu.getViewers().contains(player)) {
+                float progress = (float) currentSpin[0] / (float) plan.totalSpins();
+                player.playSound(player.getLocation(), Sound.BLOCK_NOTE_BLOCK_HAT, 0.5f, Math.max(1.5f - progress * 0.8f, 0.5f));
+            }
 
             currentSpin[0]++;
         }, 0L, 1L);
