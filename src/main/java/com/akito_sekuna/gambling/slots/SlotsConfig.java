@@ -30,7 +30,6 @@ public class SlotsConfig {
         symbols.add(new SlotSymbol("\u2b50 Jackpot \u2b50", Material.NETHER_STAR, 1, 50.0, NamedTextColor.YELLOW));
     }
 
-    public List<SlotSymbol> getSymbols() { return symbols; }
     public int getCooldown() { return cooldown; }
     public double getMinBet() { return minBet; }
     public double getMaxBet() { return maxBet; }

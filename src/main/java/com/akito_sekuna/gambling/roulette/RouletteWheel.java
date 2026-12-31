@@ -27,20 +27,19 @@ public class RouletteWheel {
             new RouletteNumber(23, "black"), new RouletteNumber(24, "red")
     ));
 
-    // How many full loops around the board the ball visibly spins through
-    // before settling, purely for animation feel -- does not affect the result.
-    private static final int MIN_EXTRA_LOOPS = 2;
-    private static final int MAX_EXTRA_LOOPS = 4;
+    // RouletteMenu moves the ball one step per tick.
+    private static final int STEPS_PER_SECOND = 20;
 
-    public static SpinPlan plan() {
+    // The duration only affects the animation, not the result. Values below 1 count as 1.
+    public static SpinPlan plan(int durationSeconds) {
         RouletteNumber result = WHEEL.get(RANDOM.nextInt(WHEEL.size()));
         int targetIndex = WHEEL.indexOf(result);
 
-        int extraLoops = MIN_EXTRA_LOOPS + RANDOM.nextInt(MAX_EXTRA_LOOPS - MIN_EXTRA_LOOPS + 1);
-        // Chosen so that (totalSpins - 1) % WHEEL.size() == targetIndex,
-        // meaning the ball's final animated position always matches the
-        // actual result -- no more mismatch between the board and the title.
-        int totalSpins = extraLoops * WHEEL.size() + targetIndex + 1;
+        // The step count closest to the duration for which
+        // (totalSpins - 1) % WHEEL.size() == targetIndex, so the ball always stops
+        // on the actual result. This is at most half a loop (0.65s) off the duration.
+        int minSpins = Math.max(1, durationSeconds) * STEPS_PER_SECOND - WHEEL.size() / 2;
+        int totalSpins = minSpins + Math.floorMod(targetIndex + 1 - minSpins, WHEEL.size());
 
         return new SpinPlan(totalSpins, result);
     }

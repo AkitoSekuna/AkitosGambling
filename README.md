@@ -67,7 +67,7 @@ roulette:
 | `slots.cooldown-seconds` | integer | Cooldown between slot spins |
 | `roulette.min-bet` / `roulette.max-bet` | double | Bet range for `/roulette` |
 | `roulette.cooldown-seconds` | integer | Cooldown between roulette spins |
-| `roulette.spin-duration-seconds` | integer | How long the roulette wheel animation runs |
+| `roulette.spin-duration-seconds` | integer | How long the roulette wheel animation runs, minimum 1. A spin can be up to 0.65 seconds shorter or longer, so the ball stops on the result |
 
 ### Slot symbols are not config-driven
 

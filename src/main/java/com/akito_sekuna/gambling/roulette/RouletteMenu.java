@@ -177,7 +177,7 @@ public class RouletteMenu {
         hideButtons(menu);
         menu.setItem(31, makeBalanceItem(player, plugin));
 
-        RouletteWheel.SpinPlan plan = RouletteWheel.plan();
+        RouletteWheel.SpinPlan plan = RouletteWheel.plan(plugin.getConfigManager().getRouletteSpinDuration());
         List<RouletteNumber> wheel = RouletteWheel.WHEEL;
         int[] currentSpin = {0};
         int[] prevSlotIndex = {-1};
